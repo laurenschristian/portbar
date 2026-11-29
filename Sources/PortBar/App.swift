@@ -68,10 +68,8 @@ final class PortBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
             var (found, active) = Inventory.snapshot(containers: cached.0, stats: cached.1)
             activity.update(found, active: active)
             let expired = activity.expired(found)
-            for l in expired where Killer.stop(l).isEmpty {
-                let why = l.orphan ? "its folder was deleted" : "it was idle for \(span(activity.idle(l) ?? 0))"
-                notify("Stopped :\(l.port) \(l.stack)", "\(l.project ?? l.main.name): \(why).")
-            }
+            // Auto-stops stay silent: agents churn servers all day, so only memory alerts notify.
+            for l in expired { _ = Killer.stop(l) }
             if !expired.isEmpty { (found, active) = Inventory.snapshot(containers: cached.0, stats: cached.1) }
             DispatchQueue.main.async { [self] in
                 apply(found)
@@ -289,8 +287,6 @@ final class PortBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     a.informativeText = error
                     NSApp.activate(ignoringOtherApps: true)
                     a.runModal()
-                } else {
-                    notify("Restarted :\(l.port) \(l.stack)", l.project ?? l.main.name)
                 }
                 refresh(docker: true)
             }

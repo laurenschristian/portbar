@@ -34,7 +34,7 @@ It is plain AppKit with no dependencies, no analytics and no network access.
 - `LAN` marks servers that listen on all interfaces
 
 **Keep it clean**
-- Idle auto-stop: a dev server with no connections and no CPU use for 8 hours (or 24 h, 3 days, off) is stopped, with a notification
+- Idle auto-stop: a dev server with no connections and no CPU use for 8 hours (or 24 h, 3 days, off) is stopped silently. Only memory alerts post a notification
 - Orphans: when you delete a folder or remove a git worktree, its servers stop within a second
 - Memory alerts when one dev server passes 2, 3, 4 or 8 GB
 - Postgres, Redis, MySQL and Docker containers are pinned in a Services section and never auto-stopped

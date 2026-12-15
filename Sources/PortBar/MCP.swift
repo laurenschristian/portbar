@@ -15,7 +15,7 @@ enum MCP {
               "label": ["type": "string", "description": "Who claims it, e.g. the worktree or task name"],
               "cwd": ["type": "string", "description": "Project folder the server will run in"]],
              required: ["label"]),
-        tool("stop_port", "Stop the dev server on a port. Refuses databases, Docker containers and system processes.",
+        tool("stop_port", "Stop the dev server on a port. Refuses databases, Docker containers, coding agents and system processes.",
              ["port": ["type": "integer"]], required: ["port"]),
         tool("restart_port", "Stop and rerun the dev server on a port with the same command, folder and environment.",
              ["port": ["type": "integer"]], required: ["port"]),

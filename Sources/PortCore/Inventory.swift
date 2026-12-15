@@ -47,7 +47,8 @@ public enum Inventory {
                 listeners[i].cpu = st?.cpu
                 continue
             }
-            listeners[i].owner = owner(of: listeners[i].main.ppid)
+            let who = owner(of: listeners[i].main.ppid)
+            listeners[i].owner = who == listeners[i].stack ? nil : who
             // Count the whole tree: Vite's esbuild and php -S workers live in child processes.
             var seen = Set<pid_t>(), queue = listeners[i].procs.map(\.pid)
             while let pid = queue.popLast() {
@@ -61,13 +62,18 @@ public enum Inventory {
     static let owners: [(String, String)] = [
         ("codex", "Codex"), ("ghostty", "Ghostty"), ("iterm2", "iTerm"), ("terminal", "Terminal"), ("wezterm-gui", "WezTerm"),
         ("kitty", "kitty"), ("warp", "Warp"), ("alacritty", "Alacritty"), ("tmux", "tmux"), ("cursor", "Cursor"), ("zed", "Zed"),
+        ("rex", "Rex"), ("t3", "T3 Code"),
     ]
 
     /// Walks up the parent chain to the first known launcher.
     static func owner(of start: pid_t) -> String? {
         var pid = start
         for _ in 0..<40 where pid > 1 {
-            guard let p = Scanner.proc(pid) else { return nil }
+            guard let p = Scanner.proc(pid) else {
+                guard let up = Scanner.parent(pid) else { return nil }
+                pid = up
+                continue
+            }
             let first = (p.args.first?.split(separator: " ").first.map(String.init) ?? "") as NSString
             let names = [p.name.lowercased(), first.lastPathComponent.lowercased()]
             if names.contains("claude") || p.exe.contains("/claude/versions/") { return "Claude Code" }

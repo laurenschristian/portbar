@@ -30,7 +30,10 @@ public final class Activity {
     /// Always-on services: databases and every Docker container. Pinned in the menu, never auto-stopped.
     public static func isService(_ l: Listener) -> Bool { l.container != nil || services.contains(l.stack) }
 
-    public static func stoppable(_ l: Listener) -> Bool { !l.isSystem && !isService(l) }
+    /// Coding agents (Claude Code, Codex, T3): killing one loses a live session, so they are never stopped in bulk.
+    public static func isAgent(_ l: Listener) -> Bool { Detect.agents.contains(l.stack) }
+
+    public static func stoppable(_ l: Listener) -> Bool { !l.isSystem && !isService(l) && !isAgent(l) }
 
     /// An open connection or any CPU use since the last scan counts as activity. First sight starts the clock.
     public func update(_ listeners: [Listener], active: Set<UInt16>, cpu read: (pid_t) -> Double? = Scanner.cpu, now: Date = Date()) {

@@ -87,7 +87,7 @@ public enum Scanner {
         var bsd = proc_bsdinfo()
         guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &bsd, Int32(MemoryLayout<proc_bsdinfo>.size)) > 0 else { return nil }
         var path = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
-        let exe = proc_pidpath(pid, &path, UInt32(path.count)) > 0 ? String(cString: path) : ""
+        var exe = proc_pidpath(pid, &path, UInt32(path.count)) > 0 ? String(cString: path) : ""
         var vnode = proc_vnodepathinfo()
         var cwd: String?
         if proc_pidinfo(pid, PROC_PIDVNODEPATHINFO, 0, &vnode, Int32(MemoryLayout<proc_vnodepathinfo>.size)) > 0 {
@@ -95,8 +95,19 @@ public enum Scanner {
         }
         let started = Date(timeIntervalSince1970: TimeInterval(bsd.pbi_start_tvsec) + TimeInterval(bsd.pbi_start_tvusec) / 1e6)
         let (args, env) = arguments(pid)
+        // pidpath fails once an updater replaced the binary on disk; argv[0] still names it
+        if exe.isEmpty, let first = args.first, first.hasPrefix("/") { exe = first }
         return Proc(pid: pid, ppid: pid_t(bsd.pbi_ppid), uid: bsd.pbi_uid, exe: exe, args: args, env: env,
                     cwd: cwd?.isEmpty == false ? cwd : nil, started: started)
+    }
+
+    /// Parent pid via sysctl, which also works for root-owned processes that libproc refuses (login, sudo).
+    public static func parent(_ pid: pid_t) -> pid_t? {
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        var mib = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        guard sysctl(&mib, 4, &info, &size, nil, 0) == 0, size > 0 else { return nil }
+        return info.kp_eproc.e_ppid
     }
 
     public static func isAlive(_ pid: pid_t) -> Bool {

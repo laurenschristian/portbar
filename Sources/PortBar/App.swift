@@ -46,11 +46,22 @@ final class PortBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         InstallEventHandler(GetApplicationEventTarget(), { _, _, context in
             let app = Unmanaged<PortBar>.fromOpaque(context!).takeUnretainedValue()
-            DispatchQueue.main.async { app.status.button?.performClick(nil) }
+            DispatchQueue.main.async { app.openFromHotkey() }
             return noErr
         }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), nil)
         RegisterEventHotKey(UInt32(kVK_ANSI_P), UInt32(controlKey | optionKey), EventHotKeyID(signature: OSType(0x506F_7274), id: 1),
                             GetApplicationEventTarget(), 0, &hotkey)
+    }
+
+    /// A menu bar manager or the notch can hide the icon; then show the menu at the pointer instead.
+    fileprivate func openFromHotkey() {
+        // A hidden item still reports .visible, but its window has zero height or sits off every screen
+        if let button = status.button, let w = button.window, w.frame.height > 0, w.occlusionState.contains(.visible),
+           NSScreen.screens.contains(where: { $0.frame.intersects(w.frame) }) {
+            button.performClick(nil)
+        } else {
+            menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        }
     }
 
     // MARK: Scanning
@@ -136,6 +147,7 @@ final class PortBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.removeAllItems()
         let dev = listeners.filter(Activity.stoppable)
         let services = listeners.filter { !$0.isSystem && Activity.isService($0) }
+        let agents = listeners.filter { !$0.isSystem && Activity.isAgent($0) }
         let system = listeners.filter(\.isSystem)
         if dev.isEmpty { menu.addItem(label("No dev servers listening")) }
         dev.forEach { menu.addItem(row($0)) }
@@ -143,6 +155,11 @@ final class PortBar: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(.separator())
             menu.addItem(label("Services"))
             services.forEach { menu.addItem(row($0)) }
+        }
+        if !agents.isEmpty {
+            menu.addItem(.separator())
+            menu.addItem(label("Agents"))
+            agents.forEach { menu.addItem(row($0)) }
         }
         if showSystem && !system.isEmpty {
             menu.addItem(.separator())

@@ -6,6 +6,9 @@
 # ./build.sh publish X.Y.Z   bump, tag, GitHub release, update the Homebrew cask
 set -e
 cd "$(dirname "$0")"
+# Command Line Tools ship Swift Testing's macro plugin but SwiftPM does not find it without Xcode
+PLUGINS=/Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing
+[ -d "$PLUGINS" ] && TEST_FLAGS="-Xswiftc -plugin-path -Xswiftc $PLUGINS"
 APP=build/PortBar.app
 BIN="$APP/Contents/MacOS/PortBar"
 VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" Info.plist)
@@ -14,7 +17,7 @@ if [ "$1" = publish ]; then
   NEW=${2:?usage: ./build.sh publish X.Y.Z}
   TAP=${TAP_DIR:-../homebrew-tap}
   [ -z "$(git status --porcelain)" ] || { echo "working tree not clean"; exit 1; }
-  swift test
+  swift test $TEST_FLAGS
   BUILD=$(( $(/usr/libexec/PlistBuddy -c "Print CFBundleVersion" Info.plist) + 1 ))
   /usr/libexec/PlistBuddy -c "Set CFBundleShortVersionString $NEW" -c "Set CFBundleVersion $BUILD" Info.plist
   sed -i '' "s/PortBar [0-9.]* |/PortBar $NEW |/" README.md
@@ -32,7 +35,7 @@ if [ "$1" = publish ]; then
 fi
 
 if [ "$1" = test ]; then
-  exec swift test
+  exec swift test $TEST_FLAGS
 fi
 
 rm -rf "$APP"

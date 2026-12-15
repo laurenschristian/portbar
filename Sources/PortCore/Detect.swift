@@ -53,8 +53,20 @@ public enum Detect {
         "com.docker.backend", "vpnkit-bridge", "docker-proxy", "OrbStack Helper", "limactl", "rancher-desktop",
     ]
 
+    /// Coding agents and their local servers: matched on the executable, since their args are short and generic.
+    public static let agents: Set<String> = ["Claude Code", "Codex", "T3 Code"]
+
+    static func agent(_ p: Proc) -> String? {
+        let name = p.name.lowercased(), exe = p.exe.lowercased()
+        if name == "claude" || exe.contains("/claude/versions/") { return "Claude Code" }
+        if name == "codex" || exe.contains("/codex/") { return "Codex" }
+        if name == "t3" || exe.contains("/.t3/") { return "T3 Code" }
+        return nil
+    }
+
     /// Returns the stack label and whether it came from a known framework or service (not a bare runtime).
     public static func stack(_ p: Proc) -> (label: String, known: Bool) {
+        if let agent = agent(p) { return (agent, true) }
         let args = p.args.map { $0.lowercased() }
         if let i = args.firstIndex(where: { $0.hasSuffix("artisan") }), i + 1 < args.count {
             let cmd = args[i + 1]
@@ -75,7 +87,13 @@ public enum Detect {
                 return (hit.1, false)
             }
         }
-        let name = p.name.isEmpty ? exe : p.name
+        var name = p.name.isEmpty ? exe : p.name
+        // Versioned installs (~/.local/share/tool/versions/2.1.3) name the binary after the version
+        if name.allSatisfy({ $0.isNumber || $0 == "." }) {
+            let parts = p.exe.split(separator: "/").map(String.init)
+            if let i = parts.lastIndex(of: "versions"), i > 0 { name = parts[i - 1] }
+            else if parts.count > 1 { name = parts[parts.count - 2] }
+        }
         return (name.count > 14 ? String(name.prefix(13)) + "…" : name, false)
     }
 
